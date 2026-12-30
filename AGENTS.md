@@ -1,9 +1,10 @@
 # Repository instructions
 
 Pins: Lean `4.35.0` (`lean-toolchain`), SeaLean `cda04bf` (branch `pack-nonzero-kernel`), Zigolean `0092d21`,
-LeanLLVM `dcfcb07` (`lakefile.toml`, `flake.lock`, `lake-manifest.json`),
-mathlib `56a0058` (resolved from the locked nixpkgs `leanPackages`), and Zig
-`0.17.1` (`flake.lock`).
+LeanLLVM `dcfcb07`, Open CTT `81a77b0`
+(`https://github.com/scidonia/open-ctt`) (`lakefile.toml`, `flake.lock`,
+`lake-manifest.json`), mathlib `56a0058` (resolved from the locked nixpkgs
+`leanPackages`), and Zig `0.17.1` (`flake.lock`).
 
 ## Build
 
@@ -19,7 +20,11 @@ mathlib `56a0058` (resolved from the locked nixpkgs `leanPackages`), and Zig
   `nix develop -c bash tools/gen-lake-manifest.sh`.
 - Keep the resolved package graph acyclic and keep exactly one LeanLLVM copy.
   SeaLean stays free of Zigolean imports; the three language libraries stay
-  free of imports from this repository.
+  free of imports from this repository. Open CTT is imported one way: only
+  `SpecTransport.Core.OpenCTTBridge` and `SpecTransport.Pack.OpenCTT` import
+  it, and its core has no package dependencies and imports no SpecTransport,
+  SeaLean, Zigolean or LeanLLVM module. No second `Same` is defined in this
+  repository.
 
 ## Allowed axioms
 
@@ -30,10 +35,11 @@ axiom must be recorded here before it is used, and every theorem gets
 
 ## Tests
 
-- Repository-wide checks are tracked bash scenarios under `tools/checks/` and
-  `tests/checks/`, run with plain `bash`; module-local checks live beside the
-  module that owns them. A scenario may invoke `nix develop --offline` on a
-  worker.
+- Repository-wide shell checks belong in tracked bash scenarios under
+  `tools/checks/` and `tests/checks/`, run with plain `bash`; module-local
+  checks live beside the module that owns them. The current Lean controls
+  and axiom census are under `SpecTransport/Tests/`. A scenario may invoke
+  `nix develop --offline` on a worker.
 - Scenario files are contracts: an implementer does not edit one to make it
   pass.
 

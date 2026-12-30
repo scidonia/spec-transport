@@ -6,6 +6,7 @@ model.
 
 import SpecTransport.Core.Interface
 import SpecTransport.Pack.Spec
+import SpecTransport.Core.Correspondence
 import Zigolean.Theory.Source.PackNonzero
 import Zigolean.Theory.Source.Contracts.PackNonzero
 import Zigolean.Semantics.Exec.Config
@@ -47,7 +48,7 @@ def zigTotalSafe (m : Func) (s : ZigState) : Prop :=
 def zigReturns (m : Func) (s : ZigState) (o : ZigOutcome) : Prop :=
   TerminatesTo (zigConfig m s.1 s.2) o.1 o.2
 
-def zigDecode (p : PackInput) (s : ZigState) (o : ZigOutcome) (y : PackOutcome) : Prop :=
+def zigPackDecode (p : PackInput) (s : ZigState) (o : ZigOutcome) (y : PackOutcome) : Prop :=
   y = packF p ∧ ∃ (srcId dstId : AllocId) (base : AllocId → Option Alloc),
     s.1 = kernelEnv (srcDesc srcId p.1.length) (dstDesc dstId p.2.length) ∧
     s.2 = heapAt srcId dstId p.1.length p.2.length
@@ -62,12 +63,118 @@ def zigDecode (p : PackInput) (s : ZigState) (o : ZigOutcome) (y : PackOutcome) 
     (∀ j, j < p.1.length → Heap.byte? o.2 srcId j = some (p.1.getD j 0)) ∧
     (∀ id, id ≠ srcId → id ≠ dstId → o.2.lookup id = s.2.lookup id)
 
+def zigNeutralDecode (p : PackInput) (s : ZigState) (o : ZigOutcome)
+    (y : PackOutcome) : Prop :=
+  ∃ (srcId dstId : AllocId) (base : AllocId → Option Alloc),
+    srcId ≠ dstId ∧
+    s.1 = kernelEnv (srcDesc srcId p.1.length) (dstDesc dstId p.2.length) ∧
+    s.2 = heapAt srcId dstId p.1.length p.2.length
+            (bytesOf p.1) (bytesOf p.2) (fun _ => true) 0 0 base ∧
+    y.1 < 2 ^ 64 ∧
+    o.1 = .scalar (.usize (UInt64.ofNat y.1)) ∧
+    y.2.1.length = p.1.length ∧
+    y.2.2.length = p.2.length ∧
+    (∀ (j : Nat), j < p.1.length →
+      Heap.byte? o.2 srcId j = some (y.2.1.getD j 0)) ∧
+    (∀ (j : Nat), j < p.2.length →
+      Heap.byte? o.2 dstId j = some (y.2.2.getD j 0)) ∧
+    (∀ (j : Nat), j < p.2.length → Heap.initialized o.2 dstId j = true) ∧
+    (∀ id, id ≠ srcId → id ≠ dstId → o.2.lookup id = s.2.lookup id)
+
+private theorem kernelEnv_src_eq {a a' : AllocId} {n n' : Nat}
+    {dst dst' : Zigolean.Core.SliceDesc}
+    (h : kernelEnv (srcDesc a n) dst = kernelEnv (srcDesc a' n') dst') :
+    a = a' := by
+  simp only [kernelEnv] at h
+  injection h with hb _
+  have hval : Zigolean.Semantics.Exec.Value.slice (srcDesc a n) =
+      Zigolean.Semantics.Exec.Value.slice (srcDesc a' n') :=
+    congrArg Zigolean.Semantics.Exec.Binding.val hb
+  injection hval with hdesc
+  simpa [srcDesc] using congrArg Zigolean.Core.SliceDesc.alloc hdesc
+
+private theorem kernelEnv_dst_eq {b b' : AllocId} {m m' : Nat}
+    {src src' : Zigolean.Core.SliceDesc}
+    (h : kernelEnv src (dstDesc b m) = kernelEnv src' (dstDesc b' m')) :
+    b = b' := by
+  simp only [kernelEnv] at h
+  injection h with _ htail
+  injection htail with hb _
+  have hval : Zigolean.Semantics.Exec.Value.slice (dstDesc b m) =
+      Zigolean.Semantics.Exec.Value.slice (dstDesc b' m') :=
+    congrArg Zigolean.Semantics.Exec.Binding.val hb
+  injection hval with hdesc
+  simpa [dstDesc] using congrArg Zigolean.Core.SliceDesc.alloc hdesc
+
+private theorem list_eq_of_getD_zero {l l' : List UInt8}
+    (hlen : l.length = l'.length)
+    (h : ∀ j, j < l.length → l.getD j 0 = l'.getD j 0) : l = l' := by
+  apply List.ext_getElem
+  · exact hlen
+  · intro j hj hj'
+    have hd := h j hj
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj] at hd
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj'] at hd
+    simpa using hd
+
+private theorem uint64_ofNat_injective {a b : Nat} (ha : a < 2 ^ 64)
+    (hb : b < 2 ^ 64) (h : UInt64.ofNat a = UInt64.ofNat b) : a = b := by
+  have hto := congrArg UInt64.toNat h
+  rw [UInt64.toNat_ofNat', UInt64.toNat_ofNat',
+    Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at hto
+  exact hto
+
+theorem zigNeutralDecode_unique {p : PackInput} {s : ZigState} {o : ZigOutcome}
+    {y y' : PackOutcome} (h1 : zigNeutralDecode p s o y)
+    (h2 : zigNeutralDecode p s o y') : y = y' := by
+  obtain ⟨srcId1, dstId1, base1, hne1, hs1, hh1, hy1lt, ho1, hlen1a, hlen2a,
+    hsrc1, hdst1, hinit1, hframe1⟩ := h1
+  obtain ⟨srcId2, dstId2, base2, hne2, hs2, hh2, hy2lt, ho2, hlen1b, hlen2b,
+    hsrc2, hdst2, hinit2, hframe2⟩ := h2
+  have he : kernelEnv (srcDesc srcId1 p.1.length) (dstDesc dstId1 p.2.length) =
+      kernelEnv (srcDesc srcId2 p.1.length) (dstDesc dstId2 p.2.length) :=
+    hs1.symm.trans hs2
+  have hsid : srcId1 = srcId2 := kernelEnv_src_eq he
+  have hdid : dstId1 = dstId2 := kernelEnv_dst_eq he
+  subst srcId2
+  subst dstId2
+  have hcount : y.1 = y'.1 := by
+    have hscalar : Zigolean.Semantics.Exec.Value.scalar
+          (.usize (UInt64.ofNat y.1)) =
+        Zigolean.Semantics.Exec.Value.scalar
+          (.usize (UInt64.ofNat y'.1)) :=
+      ho1.symm.trans ho2
+    injection hscalar with hcore
+    injection hcore with hU
+    exact uint64_ofNat_injective hy1lt hy2lt hU
+  have hlist1 : y.2.1 = y'.2.1 := by
+    apply list_eq_of_getD_zero (hlen1a.trans hlen1b.symm)
+    intro j hj
+    have hj' : j < p.1.length := by rwa [hlen1a] at hj
+    have hb : some (y.2.1.getD j 0) = some (y'.2.1.getD j 0) :=
+      (hsrc1 j hj').symm.trans (hsrc2 j hj')
+    exact Option.some.inj hb
+  have hlist2 : y.2.2 = y'.2.2 := by
+    apply list_eq_of_getD_zero (hlen2a.trans hlen2b.symm)
+    intro j hj
+    have hj' : j < p.2.length := by rwa [hlen2a] at hj
+    have hb : some (y.2.2.getD j 0) = some (y'.2.2.getD j 0) :=
+      (hdst1 j hj').symm.trans (hdst2 j hj')
+    exact Option.some.inj hb
+  apply Prod.ext
+  · exact hcount
+  · apply Prod.ext
+    · exact hlist1
+    · exact hlist2
+
 def zigPackModel : LanguageModel PackInput PackOutcome ZigState Func ZigOutcome where
   TotalSafe := zigTotalSafe
   Returns := zigReturns
   represent := zigRepresent
-  decode := zigDecode
-  decode_unique := by intro x s o y y' h1 h2; exact h1.1.trans h2.1.symm
+  decode := zigNeutralDecode
+  decode_unique := by
+    intro x s o y y' h1 h2
+    exact zigNeutralDecode_unique h1 h2
 
 private theorem countNZ_getD_eq_retained_length (x : List UInt8) (i : Nat) :
     Zigolean.Theory.Source.countNZ (fun j => x.getD j 0) i =
@@ -393,6 +500,212 @@ theorem zig_terminatesTo_allMaximal
       constructor
       · intro h; cases h
       · intro fl h; cases h
+
+private theorem retained_length_le_dst {p : PackInput} (hp : PackDomain p) :
+    (retained p.1).length ≤ p.2.length := by
+  have hle : (retained p.1).length ≤ p.1.length :=
+    List.length_filter_le (fun b : UInt8 => b != 0) p.1
+  have hcap : p.1.length ≤ p.2.length := hp.1
+  omega
+
+private theorem packF_count_lt {p : PackInput} (hp : PackDomain p) :
+    (packF p).1 < 2 ^ 64 := by
+  have hle : (packF p).1 ≤ p.1.length := by
+    change (retained p.1).length ≤ p.1.length
+    exact List.length_filter_le (fun b : UInt8 => b != 0) p.1
+  have hsrc64 : p.1.length < 2 ^ 64 := hp.2.1
+  omega
+
+private theorem packF_dst_length {p : PackInput} (hp : PackDomain p) :
+    (packF p).2.2.length = p.2.length := by
+  have hk := retained_length_le_dst hp
+  simp [packF, List.length_append, List.length_drop]
+  omega
+
+private theorem packF_dst_getD_lt {p : PackInput} {j : Nat}
+    (hj : j < (retained p.1).length) :
+    (packF p).2.2.getD j 0 = (retained p.1).get ⟨j, hj⟩ := by
+  simp only [packF]
+  rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hj,
+    List.getElem?_eq_getElem hj]
+  simp
+
+private theorem packF_dst_getD_ge {p : PackInput} {j : Nat}
+    (hj : (retained p.1).length ≤ j) (_hjd : j < p.2.length) :
+    (packF p).2.2.getD j 0 = p.2.getD j 0 := by
+  simp only [packF, List.getD_eq_getElem?_getD]
+  rw [List.getElem?_append_right hj, List.getElem?_drop, Nat.add_sub_of_le hj]
+
+private theorem countNZ_bytesOf_eq_retained_length (x : List UInt8) :
+    Zigolean.Theory.Source.countNZ (bytesOf x) x.length =
+      (retained x).length := by
+  change Zigolean.Theory.Source.countNZ (fun j => x.getD j 0) x.length =
+    (retained x).length
+  have h := countNZ_eq_retained_length x x.length (Nat.le_refl _)
+  rw [List.take_length] at h
+  exact h
+
+private theorem nthNZ_bytesOf_eq_retained_get (x : List UInt8) {j : Nat}
+    (hj : j < (retained x).length) :
+    Zigolean.Theory.Source.nthNZ (bytesOf x) x.length j =
+      (retained x).get ⟨j, hj⟩ := by
+  have hjTake : j < (retained (x.take x.length)).length := by simpa using hj
+  have h1 : Zigolean.Theory.Source.nthNZ (fun k => x.getD k 0) x.length j =
+      (retained (x.take x.length)).get ⟨j, hjTake⟩ :=
+    nthNZ_eq_retained_get x x.length j (Nat.le_refl _) hjTake
+  rw [show bytesOf x = (fun k => x.getD k 0) from rfl, h1]
+  simp
+
+private theorem heapByte_srcAlloc {h : Heap} {id len : Nat} {f : Nat → UInt8}
+    (hlook : h.lookup id = some (srcAlloc len f)) {j : Nat} (hj : j < len) :
+    Heap.byte? h id j = some (f j) := by
+  simp [Heap.byte?, hlook, srcAlloc, Alloc.inBounds, hj]
+
+theorem zigNeutralDecode_iff_pack {p : PackInput} {s : ZigState} {o : ZigOutcome}
+    {y : PackOutcome} (hp : PackDomain p) (hrep : zigRepresent p s) :
+    zigPackDecode p s o y ↔ zigNeutralDecode p s o y ∧ y = packF p := by
+  constructor
+  · intro hpack
+    unfold zigPackDecode at hpack
+    rcases hpack with ⟨hy, srcId, dstId, base, hs1, hs2, hret, hpref, hsuf,
+      hsrc, hframe⟩
+    obtain ⟨rSrc, rDst, rBase, hrne, rhs1, rhs2⟩ := hrep
+    have he : kernelEnv (srcDesc srcId p.1.length) (dstDesc dstId p.2.length) =
+        kernelEnv (srcDesc rSrc p.1.length) (dstDesc rDst p.2.length) :=
+      hs1.symm.trans rhs1
+    have hne : srcId ≠ dstId := by
+      have hsid : srcId = rSrc := kernelEnv_src_eq he
+      have hdid : dstId = rDst := kernelEnv_dst_eq he
+      rwa [hsid, hdid]
+    subst y
+    refine ⟨⟨srcId, dstId, base, hne, hs1, hs2, packF_count_lt hp,
+      by simpa [packF] using hret, rfl, packF_dst_length hp, ?_, ?_, ?_,
+      hframe⟩, rfl⟩
+    · intro j hj
+      simpa [packF] using hsrc j hj
+    · intro j hjd
+      by_cases hjlt : j < (retained p.1).length
+      · rw [packF_dst_getD_lt hjlt]
+        exact (hpref j hjlt).1
+      · have hjge : (retained p.1).length ≤ j := Nat.le_of_not_gt hjlt
+        rw [packF_dst_getD_ge hjge hjd]
+        exact (hsuf j hjge hjd).1
+    · intro j hjd
+      by_cases hjlt : j < (retained p.1).length
+      · exact (hpref j hjlt).2
+      · exact (hsuf j (Nat.le_of_not_gt hjlt) hjd).2
+  · intro h
+    obtain ⟨hN, hy⟩ := h
+    subst y
+    obtain ⟨srcId, dstId, base, hne, hs1, hs2, hylt, ho, hlen1, hlen2,
+      hsrc, hdst, hinit, hframe⟩ := hN
+    unfold zigPackDecode
+    refine ⟨rfl, srcId, dstId, base, hs1, hs2, ?_, ?_, ?_, ?_, hframe⟩
+    · simpa [packF] using ho
+    · intro j hj
+      have hjd : j < p.2.length := by
+        have hk := retained_length_le_dst hp
+        omega
+      constructor
+      · rw [hdst j hjd, packF_dst_getD_lt hj]
+      · exact hinit j hjd
+    · intro j hj hjd
+      have hjge : (retained p.1).length ≤ j := hj
+      constructor
+      · rw [hdst j hjd, packF_dst_getD_ge hjge hjd]
+      · exact hinit j hjd
+    · intro j hj
+      simpa [packF] using hsrc j hj
+
+theorem zig_neutral_observation_eq_packF {p : PackInput} {s : ZigState}
+    {o : ZigOutcome} {y : PackOutcome} {srcId dstId : AllocId}
+    {base : AllocId → Option Alloc}
+    (hs1 : s.1 = kernelEnv (srcDesc srcId p.1.length) (dstDesc dstId p.2.length))
+    (hN : zigNeutralDecode p s o y)
+    (hpost : Zigolean.Theory.Source.PackPost srcId dstId p.1.length p.2.length
+      (bytesOf p.1) (bytesOf p.2) (fun _ => true) base o.1 o.2)
+    (hp : PackDomain p) : y = packF p := by
+  obtain ⟨srcId', dstId', base', hne', hs1', hs2', hylt, ho, hlen1, hlen2,
+    hsrc, hdst, hinit, hframe⟩ := hN
+  have he : kernelEnv (srcDesc srcId' p.1.length) (dstDesc dstId' p.2.length) =
+      kernelEnv (srcDesc srcId p.1.length) (dstDesc dstId p.2.length) :=
+    hs1'.symm.trans hs1
+  have hsid : srcId' = srcId := kernelEnv_src_eq he
+  have hdid : dstId' = dstId := kernelEnv_dst_eq he
+  subst srcId'
+  subst dstId'
+  obtain ⟨hpost_v, hpost_pref, hpost_suff, hpost_src⟩ := hpost
+  have hcount_eq : Zigolean.Theory.Source.countNZ (bytesOf p.1) p.1.length =
+      (retained p.1).length := countNZ_bytesOf_eq_retained_length p.1
+  have hy1 : y.1 = (retained p.1).length := by
+    have hval : o.1 =
+        .scalar (.usize (UInt64.ofNat (retained p.1).length)) := by
+      rw [hpost_v, hcount_eq]
+    have hscalar : Zigolean.Semantics.Exec.Value.scalar
+          (.usize (UInt64.ofNat y.1)) =
+        Zigolean.Semantics.Exec.Value.scalar
+          (.usize (UInt64.ofNat (retained p.1).length)) :=
+      ho.symm.trans hval
+    injection hscalar with hcore
+    injection hcore with hU
+    have hreslt : (retained p.1).length < 2 ^ 64 := by
+      have hle : (retained p.1).length ≤ p.1.length := List.length_filter_le
+        (fun b : UInt8 => b != 0) p.1
+      have hsrc64 : p.1.length < 2 ^ 64 := hp.2.1
+      omega
+    exact uint64_ofNat_injective hylt hreslt hU
+  have hsrcByte : ∀ j, j < p.1.length →
+      Heap.byte? o.2 srcId j = some (p.1.getD j 0) := by
+    intro j hj
+    have h := heapByte_srcAlloc (h := o.2) (id := srcId) (len := p.1.length)
+      (f := bytesOf p.1) hpost_src hj
+    simpa [bytesOf] using h
+  have hy_src : y.2.1 = p.1 := by
+    apply list_eq_of_getD_zero hlen1
+    intro j hj
+    have hj' : j < p.1.length := by rwa [hlen1] at hj
+    have hb : some (y.2.1.getD j 0) = some (p.1.getD j 0) :=
+      (hsrc j hj').symm.trans (hsrcByte j hj')
+    exact Option.some.inj hb
+  have hy_dst_getD : ∀ j, j < p.2.length →
+      y.2.2.getD j 0 = (packF p).2.2.getD j 0 := by
+    intro j hjd
+    by_cases hjlt : j < (retained p.1).length
+    · have hpre := hpost_pref j (by rw [hcount_eq]; exact hjlt)
+      have hb := hdst j hjd
+      have hsome : some (y.2.2.getD j 0) =
+          some (Zigolean.Theory.Source.nthNZ (bytesOf p.1) p.1.length j) :=
+        hb.symm.trans hpre.1
+      have hval : y.2.2.getD j 0 =
+          Zigolean.Theory.Source.nthNZ (bytesOf p.1) p.1.length j :=
+        Option.some.inj hsome
+      rw [hval, nthNZ_bytesOf_eq_retained_get p.1 hjlt,
+        packF_dst_getD_lt hjlt]
+    · have hjge : (retained p.1).length ≤ j := Nat.le_of_not_gt hjlt
+      have hsuff := hpost_suff j (by rw [hcount_eq]; exact hjge) hjd
+      have hb := hdst j hjd
+      have hsome : some (y.2.2.getD j 0) = some (bytesOf p.2 j) :=
+        hb.symm.trans hsuff.1
+      have hval : y.2.2.getD j 0 = p.2.getD j 0 := by
+        have hv := Option.some.inj hsome
+        simpa [bytesOf] using hv
+      rw [hval, packF_dst_getD_ge hjge hjd]
+  have hy_dst : y.2.2 = (packF p).2.2 := by
+    apply list_eq_of_getD_zero
+    · exact hlen2.trans (packF_dst_length hp).symm
+    · intro j hj
+      have hj' : j < p.2.length := by rwa [hlen2] at hj
+      exact hy_dst_getD j hj'
+  have hy1_pack : y.1 = (packF p).1 := by
+    simpa [packF] using hy1
+  have hy_src_pack : y.2.1 = (packF p).2.1 := by
+    simpa [packF] using hy_src
+  exact Prod.ext hy1_pack (Prod.ext hy_src_pack hy_dst)
+
+theorem zigPack_returnsOfTotal : ReturnsOfTotal SpecTransport.Pack.zigPackModel := by
+  intro m s hsafe
+  obtain ⟨v, h, hmax⟩ := hsafe
+  exact ⟨(v, h), hmax.1⟩
 
 theorem zigPack_covers :
     SpecTransport.Pack.zigPackModel.Covers SpecTransport.Pack.packSpec := by
@@ -735,8 +1048,11 @@ theorem zig_control_realises :
       srcId dstId p.1.length p.2.length
       (bytesOf p.1) (bytesOf p.2) (fun _ => true) 0 0 base his hid
     rw [hoh, hfinal, hs2, h1, h2]
-  show zigDecode p s o (packF p)
-  unfold zigDecode
-  exact ⟨rfl, srcId, dstId, base, hs1, hs2, hret, hprefix, hsuffix, hsource, hframe⟩
+  have hpack : zigPackDecode p s o (packF p) := by
+    unfold zigPackDecode
+    exact ⟨rfl, srcId, dstId, base, hs1, hs2, hret, hprefix, hsuffix, hsource, hframe⟩
+  have hN := (zigNeutralDecode_iff_pack (p := p) (s := s) (o := o) (y := packF p)
+    hp ⟨srcId, dstId, base, hne, hs1, hs2⟩).1 hpack
+  exact hN.1
 
 end SpecTransport.Pack

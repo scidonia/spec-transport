@@ -30,4 +30,17 @@ theorem reversed_prefix_counterexample :
   unfold reversedPrefixF packF retained bytesSum
   decide
 
+theorem reversed_prefix_observation_counterexample :
+    let p : SpecTransport.Pack.PackInput := ([7,0,9],[40,41,42,43]);
+    SpecTransport.Pack.packF p = (2,[7,0,9],[7,9,42,43]) ∧
+      SpecTransport.Tests.reversedPrefixF p = (2,[7,0,9],[9,7,42,43]) ∧
+      SpecTransport.Pack.packF p ≠ SpecTransport.Tests.reversedPrefixF p ∧
+      SpecTransport.Tests.bytesSum (SpecTransport.Pack.packF p).2.2 =
+        SpecTransport.Tests.bytesSum (SpecTransport.Tests.reversedPrefixF p).2.2 ∧
+      (SpecTransport.Pack.packF p).1 =
+        (SpecTransport.Tests.reversedPrefixF p).1 := by
+  dsimp only
+  unfold reversedPrefixF packF retained bytesSum
+  decide
+
 end SpecTransport.Tests

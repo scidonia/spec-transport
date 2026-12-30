@@ -23,6 +23,11 @@ name = "LeanLLVM"
 git = "https://github.com/scidonia/lean-llvm"
 rev = "dcfcb07491d200cde9179b59e044a0f49a3db722"
 
+[[require]]
+name = "OpenCTT"
+git = "https://github.com/scidonia/open-ctt"
+rev = "81a77b0b377c84e3799e0b4bde0689983f2b2d94"
+
 [[lean_lib]]
 name = "SpecTransport"
 globs = ["SpecTransport", "SpecTransport.*"]

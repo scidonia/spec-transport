@@ -39,6 +39,18 @@
       "configFile": "lakefile.toml"
     },
     {
+      "name": "OpenCTT",
+      "scope": "scidonia",
+      "type": "git",
+      "subDir": null,
+      "url": "https://github.com/scidonia/open-ctt",
+      "rev": "81a77b0b377c84e3799e0b4bde0689983f2b2d94",
+      "manifestFile": "lake-manifest.json",
+      "inputRev": "81a77b0b377c84e3799e0b4bde0689983f2b2d94",
+      "inherited": false,
+      "configFile": "lakefile.toml"
+    },
+    {
       "url": "https://github.com/leanprover-community/mathlib4",
       "type": "git",
       "subDir": null,

@@ -4,8 +4,8 @@
 # The tree given by SPEC_TRANSPORT_LEANLLVM_SRC (the cleaned copy of the
 # LeanLLVM input at its pinned revision) carries LeanLLVM's own manifest:
 # mathlib at its pinned revision plus mathlib's eight requires. That manifest
-# does not list LeanLLVM itself or the other two language repositories, so this
-# script prepends the three git entries the root package requires and writes the
+# does not list LeanLLVM itself or the other pinned repositories, so this
+# script prepends the four git entries the root package requires and writes the
 # result at the repository root.
 #
 # The output is deterministic and needs no network and no `lake update`: every
@@ -17,6 +17,7 @@ set -euo pipefail
 SEALEAN_REV=cda04bf0f36f3baa78bd4dd81abe4176e46149ba
 ZIGOLEAN_REV=0092d2110362f4f168e01266a33868613e96b864
 LEANLLVM_REV=dcfcb07491d200cde9179b59e044a0f49a3db722
+OPENCTT_REV=81a77b0b377c84e3799e0b4bde0689983f2b2d94
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 src=${SPEC_TRANSPORT_LEANLLVM_SRC:-}
@@ -34,7 +35,7 @@ out=$root/lake-manifest.json
 tmp=$(mktemp "$root/.lake-manifest.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 
-jq --arg sealean "$SEALEAN_REV" --arg zigolean "$ZIGOLEAN_REV" --arg leanllvm "$LEANLLVM_REV" '
+jq --arg sealean "$SEALEAN_REV" --arg zigolean "$ZIGOLEAN_REV" --arg leanllvm "$LEANLLVM_REV" --arg openctt "$OPENCTT_REV" '
   {
     version: .version,
     packagesDir: ".lake/packages",
@@ -72,6 +73,18 @@ jq --arg sealean "$SEALEAN_REV" --arg zigolean "$ZIGOLEAN_REV" --arg leanllvm "$
         rev: $zigolean,
         manifestFile: "lake-manifest.json",
         inputRev: $zigolean,
+        inherited: false,
+        configFile: "lakefile.toml"
+      },
+      {
+        name: "OpenCTT",
+        scope: "scidonia",
+        type: "git",
+        subDir: null,
+        url: "https://github.com/scidonia/open-ctt",
+        rev: $openctt,
+        manifestFile: "lake-manifest.json",
+        inputRev: $openctt,
         inherited: false,
         configFile: "lakefile.toml"
       }

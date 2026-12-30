@@ -16,10 +16,14 @@
       url = "github:scidonia/lean-llvm/dcfcb07491d200cde9179b59e044a0f49a3db722";
       flake = false;
     };
+    openctt = {
+      url = "github:scidonia/open-ctt/81a77b0b377c84e3799e0b4bde0689983f2b2d94";
+      flake = false;
+    };
   };
 
   outputs =
-    { self, nixpkgs, sealean, zigolean, leanllvm }:
+    { self, nixpkgs, sealean, zigolean, leanllvm, openctt }:
     let
       lib = nixpkgs.lib;
       systems = [ "x86_64-linux" "aarch64-linux" ];
@@ -28,6 +32,7 @@
       sealeanRev = "cda04bf0f36f3baa78bd4dd81abe4176e46149ba";
       zigoleanRev = "0092d2110362f4f168e01266a33868613e96b864";
       leanllvmRev = "dcfcb07491d200cde9179b59e044a0f49a3db722";
+      opencttRev = "81a77b0b377c84e3799e0b4bde0689983f2b2d94";
 
       # The toolchain and mathlib come from nixpkgs' `leanPackages` set, not
       # from Lake's fetch: a checkout elaborates this project's modules and
@@ -55,7 +60,7 @@
             find $out \( -name '.#*' -o -name '#*#' \) -print -delete
           '';
 
-          # The package list in lake-manifest.json order: the three language
+          # The package list in lake-manifest.json order: the four pinned
           # repositories first, then mathlib and its requires. nixpkgs'
           # `leanPackages` set exposes the transitive Lean packages through
           # `mathlib.passthru.allLeanDeps`, each carrying its own package name.
@@ -64,6 +69,7 @@
               { name = "LeanLLVM"; dir = "${leanllvmSrc}"; }
               { name = "Sealean"; dir = "${sealean}"; }
               { name = "Zigolean"; dir = "${zigolean}"; }
+              { name = "OpenCTT"; dir = "${openctt}"; }
               { name = "mathlib"; dir = "${mathlib}"; }
             ]
             ++ map (dep: {
@@ -177,6 +183,7 @@
           sealeanRev = sealeanRev;
           zigoleanRev = zigoleanRev;
           leanllvmRev = leanllvmRev;
+          opencttRev = opencttRev;
           mathlibRev = "56a005855ea17e0b0958f73ec801ae140b0a1679";
         };
 

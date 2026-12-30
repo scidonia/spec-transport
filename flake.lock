@@ -33,10 +33,28 @@
         "type": "github"
       }
     },
+    "openctt": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798667890,
+        "narHash": "sha256-xUdJM+k/xxUF3co0+ljajen17sD+TLhoN2M8oSGTsh8=",
+        "owner": "scidonia",
+        "repo": "open-ctt",
+        "rev": "81a77b0b377c84e3799e0b4bde0689983f2b2d94",
+        "type": "github"
+      },
+      "original": {
+        "owner": "scidonia",
+        "repo": "open-ctt",
+        "rev": "81a77b0b377c84e3799e0b4bde0689983f2b2d94",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "leanllvm": "leanllvm",
         "nixpkgs": "nixpkgs",
+        "openctt": "openctt",
         "sealean": "sealean",
         "zigolean": "zigolean"
       }
