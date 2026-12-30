@@ -20,9 +20,9 @@
       "type": "git",
       "subDir": null,
       "url": "https://github.com/scidonia/Sealean",
-      "rev": "68cae87f3ee5b70c1496496353f733e78c56fa70",
+      "rev": "cda04bf0f36f3baa78bd4dd81abe4176e46149ba",
       "manifestFile": "lake-manifest.json",
-      "inputRev": "68cae87f3ee5b70c1496496353f733e78c56fa70",
+      "inputRev": "cda04bf0f36f3baa78bd4dd81abe4176e46149ba",
       "inherited": false,
       "configFile": "lakefile.toml"
     },

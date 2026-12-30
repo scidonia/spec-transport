@@ -1,6 +1,6 @@
 # Repository instructions
 
-Pins: Lean `4.35.0` (`lean-toolchain`), SeaLean `68cae87`, Zigolean `0092d21`,
+Pins: Lean `4.35.0` (`lean-toolchain`), SeaLean `cda04bf` (branch `pack-nonzero-kernel`), Zigolean `0092d21`,
 LeanLLVM `dcfcb07` (`lakefile.toml`, `flake.lock`, `lake-manifest.json`),
 mathlib `56a0058` (resolved from the locked nixpkgs `leanPackages`), and Zig
 `0.17.1` (`flake.lock`).

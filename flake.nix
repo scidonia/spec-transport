@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
     sealean = {
-      url = "github:scidonia/Sealean/68cae87f3ee5b70c1496496353f733e78c56fa70";
+      url = "github:scidonia/sealean/cda04bf0f36f3baa78bd4dd81abe4176e46149ba";
       flake = false;
     };
     zigolean = {
@@ -25,7 +25,7 @@
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
-      sealeanRev = "68cae87f3ee5b70c1496496353f733e78c56fa70";
+      sealeanRev = "cda04bf0f36f3baa78bd4dd81abe4176e46149ba";
       zigoleanRev = "0092d2110362f4f168e01266a33868613e96b864";
       leanllvmRev = "dcfcb07491d200cde9179b59e044a0f49a3db722";
 

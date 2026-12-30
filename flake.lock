@@ -44,17 +44,17 @@
     "sealean": {
       "flake": false,
       "locked": {
-        "lastModified": 1797769709,
-        "narHash": "sha256-vFyaXRMvMC3u7p8RVAFSU1zP3ZDGVzdgnvTbn+5HbNo=",
+        "lastModified": 1798662340,
+        "narHash": "sha256-+R4efZXKfO3+Hk/z1BkS5pXaKMu4+zl0IGiW2BNFZ2A=",
         "owner": "scidonia",
-        "repo": "Sealean",
-        "rev": "68cae87f3ee5b70c1496496353f733e78c56fa70",
+        "repo": "sealean",
+        "rev": "cda04bf0f36f3baa78bd4dd81abe4176e46149ba",
         "type": "github"
       },
       "original": {
         "owner": "scidonia",
-        "repo": "Sealean",
-        "rev": "68cae87f3ee5b70c1496496353f733e78c56fa70",
+        "repo": "sealean",
+        "rev": "cda04bf0f36f3baa78bd4dd81abe4176e46149ba",
         "type": "github"
       }
     },

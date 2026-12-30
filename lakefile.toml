@@ -3,15 +3,15 @@ version = "0.1.0"
 defaultTargets = ["SpecTransport"]
 
 # The three language repositories are pinned to the revisions the handoff
-# inspected: SeaLean 68cae87, Zigolean 0092d21 and LeanLLVM dcfcb07 (the
-# revision Zigolean's own lakefile requires). Resolve exactly one copy of
+# inspected: SeaLean cda04bf (branch pack-nonzero-kernel), Zigolean 0092d21 and
+# LeanLLVM dcfcb07 (the revision Zigolean's own lakefile requires). Resolve exactly one copy of
 # LeanLLVM; the manifest is generated from LeanLLVM's manifest by
 # tools/gen-lake-manifest.sh and must not be updated with `lake update`.
 
 [[require]]
 name = "Sealean"
 git = "https://github.com/scidonia/Sealean"
-rev = "68cae87f3ee5b70c1496496353f733e78c56fa70"
+rev = "cda04bf0f36f3baa78bd4dd81abe4176e46149ba"
 
 [[require]]
 name = "Zigolean"
