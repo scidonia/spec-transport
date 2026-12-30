@@ -1,0 +1,81 @@
+{
+  "nodes": {
+    "leanllvm": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796083871,
+        "narHash": "sha256-O8MxsTC3iJKwxa24668JSrP+f6ZYN99ncloZZYCV8tA=",
+        "owner": "scidonia",
+        "repo": "lean-llvm",
+        "rev": "dcfcb07491d200cde9179b59e044a0f49a3db722",
+        "type": "github"
+      },
+      "original": {
+        "owner": "scidonia",
+        "repo": "lean-llvm",
+        "rev": "dcfcb07491d200cde9179b59e044a0f49a3db722",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1794890597,
+        "narHash": "sha256-lME2lHoDHAaSHP3/okgiVoJ0icVEvsQH8LeU3We7tcc=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "leanllvm": "leanllvm",
+        "nixpkgs": "nixpkgs",
+        "sealean": "sealean",
+        "zigolean": "zigolean"
+      }
+    },
+    "sealean": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797769709,
+        "narHash": "sha256-vFyaXRMvMC3u7p8RVAFSU1zP3ZDGVzdgnvTbn+5HbNo=",
+        "owner": "scidonia",
+        "repo": "Sealean",
+        "rev": "68cae87f3ee5b70c1496496353f733e78c56fa70",
+        "type": "github"
+      },
+      "original": {
+        "owner": "scidonia",
+        "repo": "Sealean",
+        "rev": "68cae87f3ee5b70c1496496353f733e78c56fa70",
+        "type": "github"
+      }
+    },
+    "zigolean": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797454973,
+        "narHash": "sha256-Uy4dljHlQ/hSwteoRuMFxtvz4GXpDCTw38F4NtWmPV4=",
+        "owner": "scidonia",
+        "repo": "zigolean",
+        "rev": "0092d2110362f4f168e01266a33868613e96b864",
+        "type": "github"
+      },
+      "original": {
+        "owner": "scidonia",
+        "repo": "zigolean",
+        "rev": "0092d2110362f4f168e01266a33868613e96b864",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

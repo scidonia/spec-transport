@@ -1,0 +1,28 @@
+name = "SpecTransport"
+version = "0.1.0"
+defaultTargets = ["SpecTransport"]
+
+# The three language repositories are pinned to the revisions the handoff
+# inspected: SeaLean 68cae87, Zigolean 0092d21 and LeanLLVM dcfcb07 (the
+# revision Zigolean's own lakefile requires). Resolve exactly one copy of
+# LeanLLVM; the manifest is generated from LeanLLVM's manifest by
+# tools/gen-lake-manifest.sh and must not be updated with `lake update`.
+
+[[require]]
+name = "Sealean"
+git = "https://github.com/scidonia/Sealean"
+rev = "68cae87f3ee5b70c1496496353f733e78c56fa70"
+
+[[require]]
+name = "Zigolean"
+git = "https://github.com/scidonia/zigolean"
+rev = "0092d2110362f4f168e01266a33868613e96b864"
+
+[[require]]
+name = "LeanLLVM"
+git = "https://github.com/scidonia/lean-llvm"
+rev = "dcfcb07491d200cde9179b59e044a0f49a3db722"
+
+[[lean_lib]]
+name = "SpecTransport"
+globs = ["SpecTransport", "SpecTransport.*"]

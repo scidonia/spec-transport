@@ -1,0 +1,46 @@
+# Repository instructions
+
+Pins: Lean `4.35.0` (`lean-toolchain`), SeaLean `68cae87`, Zigolean `0092d21`,
+LeanLLVM `dcfcb07` (`lakefile.toml`, `flake.lock`, `lake-manifest.json`),
+mathlib `56a0058` (resolved from the locked nixpkgs `leanPackages`), and Zig
+`0.17.1` (`flake.lock`).
+
+## Build
+
+- All Lean builds and Lean checks run on a Cloud worker, never on the
+  development host. Push the branch to the session's worker; the host does not
+  run `lake build`, `lake env lean` or a Lean check locally.
+- On a worker: `nix develop -c lake build` builds the default `SpecTransport`
+  target.
+- `lake update` and `lake upgrade` are never run: `lake-manifest.json` is
+  committed, and the `lake` wrapper installed by the dev shell refuses both.
+  Change a pin in `flake.nix`, `lakefile.toml` and
+  `tools/gen-lake-manifest.sh` together and regenerate the manifest with
+  `nix develop -c bash tools/gen-lake-manifest.sh`.
+- Keep the resolved package graph acyclic and keep exactly one LeanLLVM copy.
+  SeaLean stays free of Zigolean imports; the three language libraries stay
+  free of imports from this repository.
+
+## Allowed axioms
+
+Every theorem in this repository may depend only on `propext`,
+`Classical.choice`, and `Quot.sound`. `sorryAx` is not allowed. Any further
+axiom must be recorded here before it is used, and every theorem gets
+`#print axioms` evidence.
+
+## Tests
+
+- Repository-wide checks are tracked bash scenarios under `tools/checks/` and
+  `tests/checks/`, run with plain `bash`; module-local checks live beside the
+  module that owns them. A scenario may invoke `nix develop --offline` on a
+  worker.
+- Scenario files are contracts: an implementer does not edit one to make it
+  pass.
+
+## Scope
+
+This repository owns language-independent interfaces, adapters, graph laws and
+experiments. Reusable facts about a language stay beside the semantics that
+makes them true in that language repository; cross-language obligations and
+artefact receipts live here. Every accepted candidate is bound to exact bytes
+and a named theorem; a model-only proof is labelled as such.
