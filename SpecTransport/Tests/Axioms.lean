@@ -13,6 +13,10 @@ import SpecTransport.Pack.C
 import SpecTransport.Pack.OpenCTT
 import SpecTransport.Tests.Negative
 import SpecTransport.Tests.Counterexamples
+import SpecTransport.Pack.LLVM
+import SpecTransport.Pack.ZigToLLVM
+import SpecTransport.Pack.SameType
+import SpecTransport.Tests.LLVMControls
 
 #print axioms SpecTransport.LanguageModel.observes_unique
 #print axioms SpecTransport.validated_of_realises
@@ -71,3 +75,22 @@ import SpecTransport.Tests.Counterexamples
 #print axioms OpenCTT.KeepClear.no_zig_witness_for_clear
 #print axioms OpenCTT.KeepClear.completed_triangles_commute
 #print axioms OpenCTT.KeepClear.zig_factorisation_fails
+#print axioms SpecTransport.Pack.llvmNeutralDecode_unique
+#print axioms SpecTransport.Pack.llvmPack_returnsOfTotal
+#print axioms SpecTransport.Pack.llvmPack_covers
+#print axioms SpecTransport.Pack.llvmPack_witness
+#print axioms SpecTransport.Pack.llvmRepresent_of_placed
+#print axioms SpecTransport.Pack.llvm_neutralDecode_of_PackFinished
+#print axioms SpecTransport.Pack.llvmPack_realises
+#print axioms SpecTransport.Pack.llvm_zig_agree
+#print axioms SpecTransport.Pack.pack_zig_llvm_same
+#print axioms SpecTransport.Pack.pack_c_llvm_same_and_agree
+#print axioms SpecTransport.Pack.packFamilyLLVM_preserves_old
+#print axioms SpecTransport.Pack.packFamilyLLVM_llvm_mem_iff
+#print axioms SpecTransport.Pack.pack_three_language_relation
+#print axioms SpecTransport.Pack.llvmNoCopy_realises
+#print axioms SpecTransport.Pack.llvm_no_copy_tagged_and_distinct
+#print axioms SpecTransport.Tests.llvm_decoder_mutation_controls
+#print axioms SpecTransport.Tests.llvm_ub_and_divergence_controls
+#print axioms Zigolean.Lowering.Pack.pack_lower
+#print axioms Zigolean.Lowering.Pack.pack_lower_satisfies

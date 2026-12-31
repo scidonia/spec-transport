@@ -9,9 +9,15 @@ for the one-way integration of the Open CTT generic theory into `spec-transport`
   `81a77b0b377c84e3799e0b4bde0689983f2b2d94`, Lean `4.35.0`.
   The core builds alone with `lake build`; its `lake-manifest.json` has no
   package dependencies.
-- SpecTransport: integration snapshot `32b2e8433c213aee7533cf8f1a226cb0b3827467`,
-  with Lean `4.35.0`; this cleanup lands in the record commit, and the
+- SpecTransport: LLVM integration snapshot
+  `e6b1f0028d27b0ff87d0f1a7fe2c263ad8877fb5`, with Lean `4.35.0`, building on
+  the C/Zig integration at `e3daadd690b3c9117e2dab782a34df0229c9ff61`; the
   integrated default target builds with Open CTT pinned at the revision above.
+- L0 revalidation at base `e3daadd690b3c9117e2dab782a34df0229c9ff61`:
+  `nix develop -c lake build SpecTransport` completed 97 jobs,
+  `nix develop -c lake build SpecTransport.Core.Correspondence` completed 3
+  jobs, and the `Tests/Axioms.lean` census reported no axiom outside `propext`,
+  `Classical.choice` and `Quot.sound` and no `sorryAx` (0 disallowed axioms).
 - Existing language pins are unchanged: SeaLean `cda04bf0f36f3baa78bd4dd81abe4176e46149ba`,
   Zigolean `0092d2110362f4f168e01266a33868613e96b864`, LeanLLVM
   `dcfcb07491d200cde9179b59e044a0f49a3db722`, mathlib
@@ -24,12 +30,18 @@ for the one-way integration of the Open CTT generic theory into `spec-transport`
   factorisation, and the finite counterexamples `KeepClear` and
   `Booleans`.
 - SpecTransport owns operational definitions, `Covers`, `ReturnsOfTotal`,
-  neutral C/Zig decoders, both correspondence directions, native C/Zig
-  instances, concrete negative tests, and future LLVM integration.
-- `SpecTransport.Core.OpenCTTBridge` and `SpecTransport.Pack.OpenCTT` are the
-  only generic modules importing Open CTT. The Open CTT core imports no
-  SpecTransport, SeaLean, Zigolean, or LeanLLVM module. No second `Same` is
-  defined in SpecTransport.
+  neutral C/Zig/LLVM decoders, both correspondence directions, native C/Zig
+  instances, the LLVM adapter and Zigolean lowering bridge, the conservative
+  extension and same-type results, concrete negative tests, and the deferred
+  gates listed below.
+- `SpecTransport.Core.OpenCTTBridge`, `SpecTransport.Pack.OpenCTT` and
+  `SpecTransport.Pack.SameType` are the only generic modules importing Open CTT
+  (`OpenCTT.Core.Realisation` and `OpenCTT.Core.Support`, plus
+  `OpenCTT.Core.Extension` in `SameType`). `SpecTransport.Pack.LLVM` and
+  `SpecTransport.Pack.ZigToLLVM` import no Open CTT module, and
+  `SpecTransport.Pack.LLVM` imports no SeaLean or Zigolean module. The Open CTT
+  core imports no SpecTransport, SeaLean, Zigolean, or LeanLLVM module. No
+  second `Same` is defined in SpecTransport.
 
 ## Agreed interface
 
@@ -78,12 +90,122 @@ The main correspondence results are:
   and `OpenCTT.Supports (openModelOf L D …) f ↔ ∃ m, RealisesOn L D m f`
   (`openCTT_supports_iff`).
 
-C and Zig instantiate the same interface on `PackDomain`:
-`SpecTransport.Pack.cOpenModel` and `zigOpenModel` share `PackBehaviour`;
-`pack_c_zig_agree`, `pack_c_zig_same`, `pack_taggedPER_c_mem_iff`, and
-`zig_realises_of_c_agree` record the C/Zig agreement, heterogeneous equality,
-PER membership, and source-anchored recovery of the Zig certificate from the C
-certificate plus agreement.
+C, Zig and LLVM instantiate the same interface on `PackDomain`:
+`SpecTransport.Pack.cOpenModel`, `zigOpenModel` and `llvmOpenModel` share
+`PackBehaviour`; `pack_c_zig_agree`, `pack_c_zig_same`,
+`pack_taggedPER_c_mem_iff`, and `zig_realises_of_c_agree` record the C/Zig
+agreement, heterogeneous equality, PER membership, and source-anchored recovery
+of the Zig certificate from the C certificate plus agreement. `llvmOpenModel`,
+`packFamilyLLVM`, `packFamilyLLVMIncl`, `llvm_zig_agree`, `pack_zig_llvm_same`,
+`pack_c_llvm_same_and_agree`, `packFamilyLLVM_preserves_old`,
+`packFamilyLLVM_llvm_mem_iff`, `pack_three_language_relation` and
+`llvm_no_copy_tagged_and_distinct` are in `SpecTransport.Pack.SameType` and are
+described below.
+
+## LLVM adapter, lowering bridge and same-type results
+
+### Model boundary and domain placement
+
+`SpecTransport/Pack/LLVM.lean` adapts the pinned LeanLLVM model at `dcfcb07`.
+That model's memory is `List (Nat × UInt8)` and its pointers are
+`Value.ptr (addr : Nat)`, so addresses are unbounded natural numbers. The
+adapter defines `LLVMState`, `LLVMOutcome`, the four-argument `llvmArgs` layout,
+the input relation `llvmRepresent` (two distinct, byte-disjoint base addresses
+and initial source and destination `readBytes` windows), `llvmNeutralDecode`,
+`llvmTotalSafe`, `llvmReturns` and `llvmPackModel`.
+
+Domain placement D1 keeps the existing `PackDomain`: for any admitted input,
+source base `1` and destination base `2 + p.1.length` are distinct and their
+byte ranges are disjoint in the Nat-addressed model, including empty buffers.
+`llvmPack_covers` proves coverage of the whole `PackDomain` this way. This is a
+model-level abstract-address result, not a 64-bit ABI claim: it does not
+establish that a native machine can place two objects whose lengths sum to or
+exceed `2^64`. A later native-ABI gate would need its own narrower predicate and
+restated common type.
+
+### Neutral decoder, total safety and returns
+
+`llvmNeutralDecode p s o y` requires distinct, byte-disjoint base addresses
+determined by the entry arguments, the initial source and destination windows,
+`y.1 < 2^64`, the returned value `some (.int 64 (BitVec.ofNat 64 y.1))`, final
+source and destination windows of the caller lengths, and exact preservation of
+every byte outside the destination window. Neither it nor
+`llvmNeutralDecode_unique` mentions `packF`, `retained`, `countNZ` or `nthNZ`;
+the pack-specific equation appears only in the lowering bridge.
+
+`llvmTotalSafe` requires a finite normal `.ret (some v) m` at some fuel and
+forbids every other outcome at every fuel, excluding `.ub`, a failed
+instruction and a divergent run. `llvmReturns` is any finite returning outcome,
+and `llvmPack_returnsOfTotal` derives return existence directly from
+`llvmTotalSafe`.
+
+### Zigolean lowering bridge
+
+`SpecTransport/Pack/ZigToLLVM.lean` applies Zigolean's lowering results to the
+exact `packNonzeroCore` term: the upstream identity theorem
+`pack_lower : lower packNonzeroCore = .ok emittedPack` names the lowered
+function, `pack_satisfies : Satisfies noCalls emittedPack liftedPackContract`
+is the satisfaction theorem applied, and `pack_lower_satisfies` is the generic
+packaging. The module proves `llvmRepresent_of_placed` (a
+`Placed` heap and `packArgs` give `llvmRepresent`, with distinct placement bases
+for the two allocation ids), `llvm_neutralDecode_of_PackFinished`
+(`PackFinished` gives the neutral decode of `packF p` on `PackDomain`), and
+`llvmPack_realises`, which builds `PackPreState` from `llvmRepresent` and
+derives `llvmPackModel.Realises packSpec emittedPack`. `llvmPack_witness`
+records a fuel-15 run on `([7,0,9], [40,41,42,43])` returning count `2` with
+destination `[7,9,42,43]`, and a fuel-3 run on `([], [])` returning count `0`.
+The theorem concerns Zigolean's lowering of that exact term; a changed Zig body
+needs its own lowering evidence.
+
+### Same-type equality, conservative extension and no-copy control
+
+`llvmOpenModel : OpenCTT.Model PackBehaviour` is
+`openModelOf llvmPackModel PackDomain llvmPack_covers llvmPack_returnsOfTotal`.
+`packFamilyLLVM : (Fin 2 ⊕ Fin 1) → OpenCTT.Model PackBehaviour` extends the
+unchanged `packFamily : Fin 2 → OpenCTT.Model PackBehaviour` with the LLVM model
+via `OpenCTT.extendFamily`; `packFamilyLLVMIncl` includes the old tags, and
+`packFamilyLLVM_preserves_old` preserves and reflects the old tagged relation,
+PER membership, support and `Same` judgments.
+
+The cross-language results are:
+
+- `llvm_zig_agree`: `Agree zigPackModel llvmPackModel PackDomain
+  Zigolean.Theory.Source.packNonzeroCore Zigolean.Lowering.Pack.emittedPack`.
+- `pack_zig_llvm_same`: the corresponding `OpenCTT.Same` between `zigOpenModel`
+  and `llvmOpenModel`.
+- `pack_c_llvm_same_and_agree`: `OpenCTT.Same cOpenModel llvmOpenModel
+  Sealean.C.Source.cPackProgram Zigolean.Lowering.Pack.emittedPack` and the
+  operational `Agree` between `cPackModel` and `llvmPackModel`; the `Same` proof
+  composes `pack_c_zig_same` with `pack_zig_llvm_same` through
+  `OpenCTT.same_trans`.
+- `packFamilyLLVM_llvm_mem_iff`: `PER.Mem (taggedPER packFamilyLLVM)
+  ⟨Sum.inr 0, emittedPack⟩` holds and is equivalent to existence of a
+  `RealisesOn` function on `PackDomain`.
+- `pack_three_language_relation`: the C/Zig, Zig/LLVM and C/LLVM `Same`
+  judgments together with the C/LLVM tagged relation under `packFamilyLLVM`.
+- `emittedNoCopy` is a hand-built LeanLLVM `Function` with the same
+  four-parameter shape that returns `.int 64 0` and writes no memory;
+  `llvmNoCopy_realises` proves `llvmPackModel.Realises llvmNoCopySpec
+  emittedNoCopy` on `PackDomain` under the same model and neutral decoder.
+  `llvm_no_copy_tagged_and_distinct` places `emittedNoCopy` in the LLVM-tagged
+  PER and proves it is not `Same` as `emittedPack`, not `Same` as C
+  `cPackProgram`, not tagged-related to `emittedPack`, and differs from `packF`
+  on `([7,0,9], [40,41,42,43])`. It is a control, not compiler output.
+
+### LLVM negative controls
+
+`SpecTransport/Tests/LLVMControls.lean` adds two concrete controls over the
+actual adapter:
+
+- `llvm_decoder_mutation_controls` accepts the canonical decode for
+  `([7,0,9], [40,41,42,43])` and rejects a reversed destination prefix (same
+  count and byte sum, different ordered bytes), a wrong count, a modified
+  source window, a corrupted suffix, and a write outside the destination
+  window.
+- `llvm_ub_and_divergence_controls` exhibits an `unreachable` function reaching
+  `.ub` in one step and a self-loop function with no finite return at any fuel;
+  `llvmTotalSafe` and `llvmReturns` reject both, and the diverging function
+  cannot realise `packSpec`.
 
 ## Neutral observation and frames
 
@@ -139,7 +261,8 @@ proved in realisation, not built into the decoders.
 - `SpecTransport.openCTT_shared_behaviour_absent_in_zig` reuses Open CTT's
   `KeepClear` model: C and LLVM share `clear` while Zig implements only `keep`;
   completed triangles still commute, but the endpoint equality has no Zig
-  witness. No native LLVM model is built in this revision.
+  witness. That counterexample itself builds no LeanLLVM model; the native LLVM
+  adapter is separate.
 
 ## Trust boundary and replay
 
@@ -148,15 +271,27 @@ proved in realisation, not built into the decoders.
   `Sealean.C.Source.cPack_result`, `cPackPre`, and `cPackPost`.
 - The Zig adapter concerns the fixed checked control term
   `Zigolean.Theory.Source.packNonzeroCore`; it does not certify fresh Zig output.
-- Native LLVM model integration and strict Clang-produced C→LLVM validation
-  remain outside this result; `Pack/CToZig.lean` and `Pack/Diamond.lean` are
-  docstring-only skeletons naming the deferred two-route path agreement
-  (`pack_paths_agree`, `pack_candidates_agree`) and combined graph law, and
-  claim nothing.
-- `SpecTransport.Tests.Axioms` prints the assumption census for all C1–C51
-  theorems and cited SeaLean/Open CTT declarations. All rows use only
-  `propext`, `Classical.choice`, and `Quot.sound` (or no axioms), with no
-  `sorryAx`.
+- The LLVM adapter is proved over the pinned LeanLLVM Nat-addressed model;
+  `Pack/ZigToLLVM.lean` applies `pack_satisfies`
+  (`Satisfies noCalls emittedPack liftedPackContract`) to the lowered
+  `packNonzeroCore` term, whose identity is supplied upstream by `pack_lower`
+  (`lower packNonzeroCore = .ok emittedPack`), to derive `llvmPack_realises`.
+  Only ASTs are used (`emittedPack`, the `emittedNoCopy` realiser control, and
+  the negative-control `emittedUb`/`emittedLoop`); no textual IR or Clang output
+  is parsed, accepted or certified.
+- Deferred gates: L3 strict C-to-LLVM validation of externally generated
+  textual IR (including refusal or justified erasure of `nuw`/`nsw`,
+  `inbounds`, attributes and metadata, and a Clang-produced candidate receipt);
+  L4 an independent optimised LLVM implementation; L5 an executable client and
+  resource/frame compatibility; L6 native execution and performance
+  measurements; L7 heterogeneous dependent/resource formation. Two-route path
+  agreement (`pack_paths_agree`, `pack_candidates_agree`), client reuse and
+  compositionality remain deferred; `Pack/CToZig.lean` and `Pack/Diamond.lean`
+  are docstring-only skeletons naming those obligations and claim nothing.
+- `SpecTransport.Tests.Axioms` prints the assumption census for all C1–C69
+  item declarations and cited SeaLean/Open CTT declarations; C52 is audit
+  evidence with no theorem declaration. All rows use only `propext`,
+  `Classical.choice`, and `Quot.sound` (or no axioms), with no `sorryAx`.
 
 Replay on a Cloud worker from the repository root:
 
@@ -166,7 +301,10 @@ nix develop -c lake build SpecTransport.Core.Correspondence
 nix develop -c bash tools/gen-lake-manifest.sh
 ```
 
-`SpecTransport.Core.Correspondence` imports only `SpecTransport.Core.Interface`
+The default build includes `Pack/LLVM.lean`, `Pack/ZigToLLVM.lean`,
+`Pack/SameType.lean` and `Tests/LLVMControls.lean`, and its log carries the
+`Tests/Axioms.lean` census. `SpecTransport.Core.Correspondence` imports only
+`SpecTransport.Core.Interface`
 and builds without Open CTT, SeaLean, Zigolean, or LeanLLVM. The Open CTT core
 builds alone (`lake build` in its checkout, 9 jobs). Full replay requires the
 pinned Open CTT source and the existing language pins; the manifest is generated
