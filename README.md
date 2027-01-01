@@ -253,7 +253,10 @@ observation from count and byte-sum equality.
 
 The integration record, including the agreed interface, Open CTT ownership and
 remaining assumptions, is
-[`docs/open-ctt-integration.md`](docs/open-ctt-integration.md).
+[`docs/open-ctt-integration.md`](docs/open-ctt-integration.md). The follow-on
+resource handoff for Open CTT issue #2 (`Server(I,O,P,Q)` and the caller-owned
+cell) is
+[`docs/open-ctt-issue-2-resource-handoff.md`](docs/open-ctt-issue-2-resource-handoff.md).
 
 ## Trust boundary inventory
 
